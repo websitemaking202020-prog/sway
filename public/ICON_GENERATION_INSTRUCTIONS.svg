@@ -1,0 +1,40 @@
+<!--
+  TODO: Generate PNG icons from this SVG
+
+  To create the required PNG icons for the PWA:
+
+  Option 1 - Online Tool:
+  1. Go to https://realfavicongenerator.net/ or https://www.pwabuilder.com/imageGenerator
+  2. Upload this SVG file (public/icon.svg)
+  3. Generate icons in 192x192 and 512x512 sizes
+  4. Download and place in public/ folder as:
+     - icon-192.png
+     - icon-512.png
+     - apple-touch-icon.png (180x180)
+
+  Option 2 - Using ImageMagick (if installed):
+  ```bash
+  # Install ImageMagick first
+  # On macOS: brew install imagemagick
+  # On Windows: Download from https://imagemagick.org/
+
+  # Convert SVG to PNG
+  convert -background none -resize 192x192 public/icon.svg public/icon-192.png
+  convert -background none -resize 512x512 public/icon.svg public/icon-512.png
+  convert -background none -resize 180x180 public/icon.svg public/apple-touch-icon.png
+  ```
+
+  Option 3 - Using Node.js:
+  ```bash
+  npm install sharp
+  # Then run a script to convert (not included to avoid extra dependencies)
+  ```
+
+  Current status: SVG icon is complete and working. PNG icons needed for optimal PWA support on all devices.
+-->
+
+<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <rect width="100" height="100" rx="20" fill="#1a1a1a"/>
+  <path d="M30 70C30 70 35 50 50 50C65 50 70 70 70 70" stroke="#fdfcfb" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <circle cx="50" cy="30" r="8" fill="#fdfcfb"/>
+</svg>
