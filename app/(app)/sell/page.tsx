@@ -87,55 +87,17 @@ export default function SellPage() {
     try {
       const { data: { user } } = await supabase.auth.getUser()
 
-      // Insert sales
+      // Record each sale using the atomic RPC function
       for (const item of itemsToSell) {
-        const totalAmount = item.quantity * item.product.price
-
-        const { error: saleError } = await supabase.from('sales').insert({
-          selling_day_id: sellingDayId,
-          product_id: item.product.id,
-          quantity: item.quantity,
-          price_at_time: item.product.price,
-          payment_method: paymentMethod,
-          total_amount: totalAmount,
-          recorded_by: user?.id,
+        const { error } = await supabase.rpc('record_sale', {
+          p_selling_day_id: sellingDayId,
+          p_product_id: item.product.id,
+          p_quantity: item.quantity,
+          p_payment_method: paymentMethod,
+          p_user_id: user?.id ?? null,
         })
 
-        if (saleError) throw saleError
-
-        // Deduct inventory based on recipe
-        const { data: recipes } = await supabase
-          .from('recipes')
-          .select('*, inventory_items(*)')
-          .eq('product_id', item.product.id)
-
-        if (recipes) {
-          for (const recipe of recipes) {
-            const deduction = recipe.quantity * item.quantity
-
-            // Convert units if needed
-            let deductionInItemUnit = deduction
-            if (recipe.unit !== recipe.inventory_items.unit) {
-              // Simple conversion for common cases
-              if (recipe.unit === 'g' && recipe.inventory_items.unit === 'kg') {
-                deductionInItemUnit = deduction / 1000
-              } else if (recipe.unit === 'kg' && recipe.inventory_items.unit === 'g') {
-                deductionInItemUnit = deduction * 1000
-              } else if (recipe.unit === 'ml' && recipe.inventory_items.unit === 'L') {
-                deductionInItemUnit = deduction / 1000
-              } else if (recipe.unit === 'L' && recipe.inventory_items.unit === 'ml') {
-                deductionInItemUnit = deduction * 1000
-              }
-            }
-
-            await supabase
-              .from('inventory_items')
-              .update({
-                current_quantity: recipe.inventory_items.current_quantity - deductionInItemUnit
-              })
-              .eq('id', recipe.inventory_item_id)
-          }
-        }
+        if (error) throw error
       }
 
       // Reset form

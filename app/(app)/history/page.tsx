@@ -1,8 +1,9 @@
 'use client'
 
+import ConfirmDialog from '@/components/confirm-dialog'
 import { createClient } from '@/lib/supabase/client'
 import { formatCurrency, formatDateShort, formatTime } from '@/lib/utils'
-import { History as HistoryIcon } from 'lucide-react'
+import { History as HistoryIcon, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 type ActivityLog = {
@@ -10,11 +11,14 @@ type ActivityLog = {
   activity_type: string
   description: string
   created_at: string
+  reference_id: string | null
+  reference_type: string | null
 }
 
 export default function HistoryPage() {
   const [activities, setActivities] = useState<ActivityLog[]>([])
   const [loading, setLoading] = useState(true)
+  const [activityToDelete, setActivityToDelete] = useState<ActivityLog | null>(null)
   const supabase = createClient()
 
   useEffect(() => {
@@ -32,6 +36,44 @@ export default function HistoryPage() {
       setActivities(data)
     }
     setLoading(false)
+  }
+
+  async function deleteActivity() {
+    if (!activityToDelete) return
+
+    const { data: { user } } = await supabase.auth.getUser()
+    let error = null
+
+    // Call appropriate delete function based on reference type
+    if (activityToDelete.reference_type === 'sale' && activityToDelete.reference_id) {
+      const result = await supabase.rpc('delete_sale', {
+        p_sale_id: activityToDelete.reference_id,
+        p_user_id: user?.id ?? null,
+      })
+      error = result.error
+    } else if (activityToDelete.reference_type === 'adjustment' && activityToDelete.reference_id) {
+      const result = await supabase.rpc('delete_adjustment', {
+        p_adjustment_id: activityToDelete.reference_id,
+        p_user_id: user?.id ?? null,
+      })
+      error = result.error
+    }
+
+    setActivityToDelete(null)
+
+    if (error) {
+      alert(error.message || 'Could not delete activity')
+      return
+    }
+
+    fetchHistory()
+  }
+
+  const canDelete = (activity: ActivityLog) => {
+    return (
+      (activity.activity_type === 'sale' && activity.reference_type === 'sale') ||
+      (activity.activity_type === 'adjustment' && activity.reference_type === 'adjustment')
+    )
   }
 
   const getActivityIcon = (type: string) => {
@@ -89,11 +131,31 @@ export default function HistoryPage() {
                     {formatDateShort(activity.created_at)} at {formatTime(activity.created_at)}
                   </div>
                 </div>
+                {canDelete(activity) && (
+                  <button
+                    onClick={() => setActivityToDelete(activity)}
+                    aria-label="Delete activity"
+                    className="w-9 h-9 rounded-xl border-2 border-red-200 bg-red-50 text-red-600 flex items-center justify-center active:scale-95 transition-transform shrink-0"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
               </div>
             </div>
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!activityToDelete}
+        title="Delete activity?"
+        message={`${
+          activityToDelete?.description ?? 'This activity'
+        } will be removed and its effects reversed. Stock will be restored if applicable.`}
+        confirmLabel="Delete"
+        onConfirm={deleteActivity}
+        onCancel={() => setActivityToDelete(null)}
+      />
     </div>
   )
 }

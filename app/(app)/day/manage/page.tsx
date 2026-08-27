@@ -1,5 +1,6 @@
 'use client'
 
+import ConfirmDialog from '@/components/confirm-dialog'
 import { createClient } from '@/lib/supabase/client'
 import { formatCurrency, formatDate, getTodayDate } from '@/lib/utils'
 import { Calendar, DollarSign } from 'lucide-react'
@@ -22,6 +23,8 @@ export default function ManageDayPage() {
   const [closingCash, setClosingCash] = useState('0')
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [confirmReopen, setConfirmReopen] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const router = useRouter()
   const supabase = createClient()
 
@@ -42,6 +45,44 @@ export default function ManageDayPage() {
       setOpeningCash(data.opening_cash.toString())
     }
     setLoading(false)
+  }
+
+  async function reopenDay() {
+    if (!currentDay) return
+
+    const { data: { user } } = await supabase.auth.getUser()
+    const { error } = await supabase.rpc('reopen_selling_day', {
+      p_day_id: currentDay.id,
+      p_user_id: user?.id ?? null,
+    })
+
+    setConfirmReopen(false)
+
+    if (error) {
+      alert(error.message || 'Could not reopen day')
+      return
+    }
+
+    checkCurrentDay()
+  }
+
+  async function deleteDay() {
+    if (!currentDay) return
+
+    const { data: { user } } = await supabase.auth.getUser()
+    const { error } = await supabase.rpc('delete_selling_day', {
+      p_day_id: currentDay.id,
+      p_user_id: user?.id ?? null,
+    })
+
+    setConfirmDelete(false)
+
+    if (error) {
+      alert(error.message || 'Could not delete day')
+      return
+    }
+
+    checkCurrentDay()
   }
 
   async function handleOpenDay() {
@@ -193,12 +234,29 @@ export default function ManageDayPage() {
         </div>
       ) : currentDay?.status === 'closed' ? (
         /* Day Already Closed */
-        <div className="bg-muted border-2 border-border p-6 rounded-3xl text-center">
-          <Calendar size={32} className="mx-auto mb-2 text-foreground/40" />
-          <p className="font-medium mb-1">Today's selling day is closed</p>
-          <p className="text-sm text-foreground/60">
-            You can view the summary in the History section
-          </p>
+        <div className="space-y-4">
+          <div className="bg-muted border-2 border-border p-6 rounded-3xl text-center">
+            <Calendar size={32} className="mx-auto mb-2 text-foreground/40" />
+            <p className="font-medium mb-1">Today's selling day is closed</p>
+            <p className="text-sm text-foreground/60">
+              You can view the summary in the History section
+            </p>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              onClick={() => setConfirmReopen(true)}
+              className="flex-1 py-3 border-2 border-border bg-background rounded-2xl font-medium active:scale-[0.98] transition-all"
+            >
+              Reopen Day
+            </button>
+            <button
+              onClick={() => setConfirmDelete(true)}
+              className="flex-1 py-3 border-2 border-red-200 bg-red-50 text-red-600 rounded-2xl font-medium active:scale-[0.98] transition-all"
+            >
+              Delete Day
+            </button>
+          </div>
         </div>
       ) : (
         /* Open Day Form */
@@ -246,6 +304,25 @@ export default function ManageDayPage() {
           </button>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmReopen}
+        title="Reopen selling day?"
+        message="This will allow you to record more sales and purchases for today. The day will need to be closed again later."
+        confirmLabel="Reopen"
+        destructive={false}
+        onConfirm={reopenDay}
+        onCancel={() => setConfirmReopen(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete selling day?"
+        message="This will only work if no sales or purchases were recorded. All data for this day will be permanently removed."
+        confirmLabel="Delete"
+        onConfirm={deleteDay}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   )
 }

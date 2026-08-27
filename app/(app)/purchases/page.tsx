@@ -1,8 +1,9 @@
 'use client'
 
+import ConfirmDialog from '@/components/confirm-dialog'
 import { createClient } from '@/lib/supabase/client'
 import { formatCurrency, formatDateShort } from '@/lib/utils'
-import { Plus } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
@@ -21,6 +22,7 @@ export default function PurchasesPage() {
   const [purchases, setPurchases] = useState<Purchase[]>([])
   const [filter, setFilter] = useState<'all' | 'inventory' | 'expense'>('all')
   const [loading, setLoading] = useState(true)
+  const [purchaseToDelete, setPurchaseToDelete] = useState<Purchase | null>(null)
   const supabase = createClient()
 
   useEffect(() => {
@@ -38,6 +40,25 @@ export default function PurchasesPage() {
       setPurchases(data)
     }
     setLoading(false)
+  }
+
+  async function deletePurchase() {
+    if (!purchaseToDelete) return
+
+    const { data: { user } } = await supabase.auth.getUser()
+    const { error } = await supabase.rpc('delete_purchase', {
+      p_purchase_id: purchaseToDelete.id,
+      p_user_id: user?.id ?? null,
+    })
+
+    setPurchaseToDelete(null)
+
+    if (error) {
+      alert(error.message || 'Could not delete purchase')
+      return
+    }
+
+    fetchPurchases()
   }
 
   const filteredPurchases = purchases.filter(p => {
@@ -129,8 +150,15 @@ export default function PurchasesPage() {
                     {purchase.purchase_type === 'expense' && ' • Expense'}
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="text-right flex items-start gap-3">
                   <div className="font-semibold">{formatCurrency(purchase.cost)}</div>
+                  <button
+                    onClick={() => setPurchaseToDelete(purchase)}
+                    aria-label={`Delete ${purchase.item_name}`}
+                    className="w-9 h-9 rounded-xl border-2 border-red-200 bg-red-50 text-red-600 flex items-center justify-center active:scale-95 transition-transform shrink-0"
+                  >
+                    <Trash2 size={16} />
+                  </button>
                 </div>
               </div>
               <div className="flex items-center justify-between text-sm text-foreground/60">
@@ -143,6 +171,21 @@ export default function PurchasesPage() {
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!purchaseToDelete}
+        title="Delete purchase?"
+        message={`${
+          purchaseToDelete?.item_name ?? 'This purchase'
+        } will be removed. ${
+          purchaseToDelete?.purchase_type === 'inventory'
+            ? 'Stock will be reversed.'
+            : ''
+        } This cannot be undone.`}
+        confirmLabel="Delete"
+        onConfirm={deletePurchase}
+        onCancel={() => setPurchaseToDelete(null)}
+      />
     </div>
   )
 }
