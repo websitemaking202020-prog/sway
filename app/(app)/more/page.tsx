@@ -10,6 +10,7 @@ import {
   History,
   Settings,
   DollarSign,
+  Download,
   ChevronRight
 } from 'lucide-react'
 import Link from 'next/link'
@@ -31,6 +32,7 @@ export default function MorePage() {
       items: [
         { href: '/history', icon: History, label: 'History', description: 'View all transactions' },
         { href: '/performance', icon: DollarSign, label: 'Performance', description: 'Weekly analysis' },
+        { href: '/export', icon: Download, label: 'Export to Excel', description: 'Download or copy a table' },
       ],
     },
     {
